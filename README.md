@@ -1,83 +1,49 @@
 # msal-bearer
-Python package to get authorization token interactively for a msal application.  
-For public client application using user impersonation it also handles local cache and refreshing the token.
 
-## Usage 1: Public client application user impersonation
+Acquire Azure access tokens with MSAL and Azure Identity. Public-client sign-in
+uses a persistent local token cache.
 
+## Install
 
-````
+```sh
+python -m pip install msal-bearer requests
+```
+
+## Quick start
+
+Set `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_SCOPE`, and `API_URL` for your
+application:
+
+```python
+import os
 import requests
-import httpx
 from msal_bearer import BearerAuth
 
-tenant_id = "YOUR_TENANT_ID"
-client_id = "YOUR_CLIENT_ID"
-scope = ["YOUR_SCOPE"]
-
 auth = BearerAuth.get_auth(
-    tenantID=tenant_id,
-    clientID=client_id,
-    scopes=scope
+    tenantID=os.environ["AZURE_TENANT_ID"],
+    clientID=os.environ["AZURE_CLIENT_ID"],
+    scopes=[os.environ["AZURE_SCOPE"]],
 )
 
 # Supports requests
-response = requests.get("https://www.example.com/", auth=auth)
+response = requests.get(os.environ["API_URL"], auth=auth, timeout=30)
+response.raise_for_status()
 
 # and httpx
 client = httpx.Client()
-response = client.get("https://www.example.com/", auth=auth)
+response = client.get(os.environ["API_URL"], auth=auth)
+```
 
-````
+`BearerAuth` works as an authentication handler for both `requests` and `httpx`;
+install `httpx` separately if needed. Use HTTPS API URLs to protect bearer
+tokens in transit.
 
-## Usage 2: Confidential client with secret
+The first sign-in may open a browser; later calls reuse cached tokens and
+refresh them when possible. The default cache file is `token_cache.bin`; protect
+it as sensitive authentication data. Pass `token_location` to `get_auth` to use
+another path.
 
-````
-from msal_bearer import Authenticator
-
-tenant_id = "YOUR_TENANT_ID"
-client_id = "YOUR_CLIENT_ID"
-client_secret = "YOUR_CLIENT_SECRET"
-scope = ["YOUR_SCOPE"]
-
-a = Authenticator(
-    tenant_id=tenant_id
-    client_id=client_id,
-    client_secret=client_secret,
-)
-token = a.get_token(scopes=scope)
-
-````
-
-## Usage 3: Confidential client with user_assertion for OBO authentication on streamlit
-
-````
-from msal_bearer import Authenticator
-
-tenant_id = "YOUR_TENANT_ID"
-client_id = "YOUR_CLIENT_ID"
-client_secret = "YOUR_CLIENT_SECRET"
-scope = ["YOUR_SCOPE"]
-
-user_assertion = st.context.headers["X-Forwarded-Access-Token"]
-
-a = Authenticator(
-    tenant_id=tenant_id
-    client_id=client_id,
-    client_secret=client_secret,
-    user_assertion=user_assertion,
-)
-token = a.get_token(scopes=scope)
-
-````
-
-## Installing
-Clone and install using uv or install from pypi using pip. 
-
-````
-pip install msal_bearer
-````
-
-
-## Alternatives
-Other similar packages include https://pypi.org/project/msal-requests-auth/ (for confidential client applications) and https://pypi.org/project/msal-interactive-token-acquirer/ (no caching implemented).
-
+`Authenticator` also supports confidential client credentials, on-behalf-of, and Azure
+Identity flows. See the [client credentials](examples/client_credentials.py),
+[Streamlit on-behalf-of](examples/obo_streamlit.py), and
+[Azure Identity](examples/azure_identity.py) examples.
