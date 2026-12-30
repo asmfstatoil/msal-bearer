@@ -1,7 +1,9 @@
 """Call a protected API with a client-credentials token.
 
 Set AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_SCOPE, and
-API_URL before running.
+API_URL before running. MSAL's token cache is in memory on this Authenticator
+instance; reuse the instance across requests. This example does not persist the
+cache to disk.
 """
 
 import os
