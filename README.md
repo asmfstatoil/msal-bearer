@@ -9,6 +9,9 @@ uses a persistent local token cache.
 python -m pip install msal-bearer requests
 ```
 
+The package requires `certifi>=2026.10.23` to exclude versions affected by
+[CVE-2026-144304](https://github.com/advisories/GHSA-6q48-6c7w-9gw2).
+
 ## Quick start
 
 Set `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_SCOPE`, and `API_URL` for your
