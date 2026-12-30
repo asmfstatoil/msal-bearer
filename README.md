@@ -25,8 +25,13 @@ auth = BearerAuth.get_auth(
     scopes=[os.environ["AZURE_SCOPE"]],
 )
 
+# Supports requests
 response = requests.get(os.environ["API_URL"], auth=auth, timeout=30)
 response.raise_for_status()
+
+# and httpx
+client = httpx.Client()
+response = client.get(os.environ["API_URL"], auth=auth)
 ```
 
 `BearerAuth` works as an authentication handler for both `requests` and `httpx`;
@@ -38,7 +43,7 @@ refresh them when possible. The default cache file is `token_cache.bin`; protect
 it as sensitive authentication data. Pass `token_location` to `get_auth` to use
 another path.
 
-`Authenticator` also supports client credentials, on-behalf-of, and Azure
+`Authenticator` also supports confidential client credentials, on-behalf-of, and Azure
 Identity flows. See the [client credentials](examples/client_credentials.py),
 [Streamlit on-behalf-of](examples/obo_streamlit.py), and
 [Azure Identity](examples/azure_identity.py) examples.
