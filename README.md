@@ -2,6 +2,35 @@
 Python package to get authorization token interactively for a msal application.  
 For public client application using user impersonation it also handles local cache and refreshing the token.
 
+## Token-cache persistence
+
+`BearerAuth` retains its existing behavior: it uses encrypted persistence when
+available and otherwise falls back to a plaintext file. On POSIX the fallback
+file is restricted to mode `0600`; a new parent directory is created with mode
+`0700`. Put the cache in a trusted, private directory. File permissions do not
+encrypt the contents, which can include refresh tokens.
+
+Applications that manage their own MSAL client can create a cache explicitly:
+
+```python
+from msal import PublicClientApplication
+from msal_bearer import create_token_cache
+
+cache = create_token_cache("/absolute/private/path/token-cache.bin")
+app = PublicClientApplication("client-id", authority="https://login.microsoftonline.com/tenant-id", token_cache=cache)
+```
+
+By default the factory raises if encryption is unavailable. Pass
+`allow_unencrypted=True` to permit the plaintext fallback. Initialization
+errors are propagated rather than silently switching to memory. Use separate
+paths for encrypted and plaintext caches; existing files are not migrated.
+`msal_bearer.bearerauth.get_app_with_cache` also accepts `token_cache=cache`;
+applications supplied with a cache are not reused by its application cache.
+
+CI-safe cache tests: `uv run pytest -m ci tests/test_bearerauth.py`.
+Live authentication requires an authorized tenant and interactive sign-in;
+the cache tests do not perform live authentication.
+
 ## Usage 1: Public client application user impersonation
 
 
