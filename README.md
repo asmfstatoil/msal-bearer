@@ -1,23 +1,69 @@
 # msal-bearer
-Python package to get authorization token interactively for a msal application.  
-For public client application using user impersonation it also handles local cache and refreshing the token.
+
+Acquire Azure access tokens with MSAL and Azure Identity. Public-client sign-in
+uses a persistent local token cache.
+
+## Install
+
+```sh
+python -m pip install msal-bearer requests
+```
+
+## Quick start
+
+Set `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_SCOPE`, and `API_URL` for your
+application:
+
+```python
+import os
+import requests
+from msal_bearer import BearerAuth
+
+auth = BearerAuth.get_auth(
+    tenantID=os.environ["AZURE_TENANT_ID"],
+    clientID=os.environ["AZURE_CLIENT_ID"],
+    scopes=[os.environ["AZURE_SCOPE"]],
+)
+
+# Supports requests
+response = requests.get(os.environ["API_URL"], auth=auth, timeout=30)
+response.raise_for_status()
+
+# and httpx
+client = httpx.Client()
+response = client.get(os.environ["API_URL"], auth=auth)
+```
+
+`BearerAuth` works as an authentication handler for both `requests` and `httpx`;
+install `httpx` separately if needed. Use HTTPS API URLs to protect bearer
+tokens in transit.
+
+The first sign-in may open a browser; later calls reuse cached tokens and
+refresh them when possible. The default cache file is `token_cache.bin`; protect
+it as sensitive authentication data. Pass `token_location` to `get_auth` to use
+another path.
 
 ## Token-cache persistence
 
-`BearerAuth` retains its existing behavior: it uses encrypted persistence when
-available and otherwise falls back to a plaintext file. On POSIX the fallback
-file is restricted to mode `0600`; a new parent directory is created with mode
-`0700`. Put the cache in a trusted, private directory. File permissions do not
-encrypt the contents, which can include refresh tokens.
+`BearerAuth` uses encrypted persistence when available and otherwise falls
+back to a plaintext file. On POSIX the fallback file is restricted to mode
+`0600`; a new parent directory is created with mode `0700`. Put the cache in a
+trusted, private directory. File permissions do not encrypt the contents,
+which can include refresh tokens.
 
 Applications that manage their own MSAL client can create a cache explicitly:
 
 ```python
+import os
 from msal import PublicClientApplication
 from msal_bearer import create_token_cache
 
-cache = create_token_cache("/absolute/private/path/token-cache.bin")
-app = PublicClientApplication("client-id", authority="https://login.microsoftonline.com/tenant-id", token_cache=cache)
+cache = create_token_cache(os.environ["TOKEN_CACHE_PATH"])
+app = PublicClientApplication(
+    os.environ["AZURE_CLIENT_ID"],
+    authority=f"https://login.microsoftonline.com/{os.environ['AZURE_TENANT_ID']}",
+    token_cache=cache,
+)
 ```
 
 By default the factory raises if encryption is unavailable. Pass
@@ -31,82 +77,7 @@ CI-safe cache tests: `uv run pytest -m ci tests/test_bearerauth.py`.
 Live authentication requires an authorized tenant and interactive sign-in;
 the cache tests do not perform live authentication.
 
-## Usage 1: Public client application user impersonation
-
-
-````
-import requests
-import httpx
-from msal_bearer import BearerAuth
-
-tenant_id = "YOUR_TENANT_ID"
-client_id = "YOUR_CLIENT_ID"
-scope = ["YOUR_SCOPE"]
-
-auth = BearerAuth.get_auth(
-    tenantID=tenant_id,
-    clientID=client_id,
-    scopes=scope
-)
-
-# Supports requests
-response = requests.get("https://www.example.com/", auth=auth)
-
-# and httpx
-client = httpx.Client()
-response = client.get("https://www.example.com/", auth=auth)
-
-````
-
-## Usage 2: Confidential client with secret
-
-````
-from msal_bearer import Authenticator
-
-tenant_id = "YOUR_TENANT_ID"
-client_id = "YOUR_CLIENT_ID"
-client_secret = "YOUR_CLIENT_SECRET"
-scope = ["YOUR_SCOPE"]
-
-a = Authenticator(
-    tenant_id=tenant_id
-    client_id=client_id,
-    client_secret=client_secret,
-)
-token = a.get_token(scopes=scope)
-
-````
-
-## Usage 3: Confidential client with user_assertion for OBO authentication on streamlit
-
-````
-from msal_bearer import Authenticator
-
-tenant_id = "YOUR_TENANT_ID"
-client_id = "YOUR_CLIENT_ID"
-client_secret = "YOUR_CLIENT_SECRET"
-scope = ["YOUR_SCOPE"]
-
-user_assertion = st.context.headers["X-Forwarded-Access-Token"]
-
-a = Authenticator(
-    tenant_id=tenant_id
-    client_id=client_id,
-    client_secret=client_secret,
-    user_assertion=user_assertion,
-)
-token = a.get_token(scopes=scope)
-
-````
-
-## Installing
-Clone and install using uv or install from pypi using pip. 
-
-````
-pip install msal_bearer
-````
-
-
-## Alternatives
-Other similar packages include https://pypi.org/project/msal-requests-auth/ (for confidential client applications) and https://pypi.org/project/msal-interactive-token-acquirer/ (no caching implemented).
-
+`Authenticator` also supports confidential client credentials, on-behalf-of, and Azure
+Identity flows. See the [client credentials](examples/client_credentials.py),
+[Streamlit on-behalf-of](examples/obo_streamlit.py), and
+[Azure Identity](examples/azure_identity.py) examples.
