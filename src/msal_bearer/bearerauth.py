@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, Union
 
 if TYPE_CHECKING:
     from azure.identity import InteractiveBrowserCredential
-    from msal import PublicClientApplication
+    from msal import PublicClientApplication, TokenCache
 
 _token_location = "token_cache.bin"
 _username = ""
@@ -104,7 +104,11 @@ def get_login_name() -> str:
 
 
 def get_app_with_cache(
-    client_id: str, authority: str, token_location: str = ""
+    client_id: str,
+    authority: str,
+    token_location: str = "",
+    *,
+    token_cache: TokenCache | None = None,
 ) -> PublicClientApplication:
     """Get msal PublicClientApplication to authenticate against, with cached token if available.
 
@@ -113,17 +117,23 @@ def get_app_with_cache(
         authority (str): Authority to authenticate against. Should be like f"https://login.microsoftonline.com/{tenantID}".
         token_location (str, optional): Location of token persistance file.
                 Defaults to "" which uses previously set value or "token_cache.bin" if not yet set.
+        token_cache: Explicit cache to use instead of creating one. Applications
+            using a supplied cache are not reused by this function.
 
     Returns:
         PublicClientApplication: Application object to authenticate with.
     """
 
     from msal import PublicClientApplication
-    from msal_extensions import (
-        FilePersistence,
-        PersistedTokenCache,
-        build_encrypted_persistence,
-    )
+
+    from msal_bearer.cache import create_token_cache
+
+    if token_cache is not None:
+        if token_location:
+            raise ValueError("Specify token_cache or token_location, not both")
+        return PublicClientApplication(
+            client_id=client_id, authority=authority, token_cache=token_cache
+        )
 
     if isinstance(token_location, str) and len(token_location) > 0:
         set_token_location(token_location)
@@ -135,13 +145,7 @@ def get_app_with_cache(
         if app is not None:
             return app
 
-        try:
-            persistence = build_encrypted_persistence(cache_location)
-        except (ImportError, RuntimeError):
-            # Handle linux case of missing gi library (ImportError)
-            persistence = FilePersistence(cache_location)
-
-        cache = PersistedTokenCache(persistence)
+        cache = create_token_cache(cache_location, allow_unencrypted=True)
         app = PublicClientApplication(
             client_id=client_id, authority=authority, token_cache=cache
         )
