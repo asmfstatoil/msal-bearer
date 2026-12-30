@@ -29,6 +29,10 @@ response = requests.get(os.environ["API_URL"], auth=auth, timeout=30)
 response.raise_for_status()
 ```
 
+`BearerAuth` works as an authentication handler for both `requests` and `httpx`;
+install `httpx` separately if needed. Use HTTPS API URLs to protect bearer
+tokens in transit.
+
 The first sign-in may open a browser; later calls reuse cached tokens and
 refresh them when possible. The default cache file is `token_cache.bin`; protect
 it as sensitive authentication data. Pass `token_location` to `get_auth` to use
